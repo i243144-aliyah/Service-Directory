@@ -1,0 +1,114 @@
+// Datasource defaults to SQLite for zero-config local dev.
+// For production, point DATABASE_URL at Postgres (Supabase/Neon) -
+// change provider to "postgresql" below when you do.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id           String              @id @default(cuid())
+  name         String              @unique
+  displayOrder Int                 @default(0)
+  createdAt    DateTime            @default(now())
+  services     Service[]
+  attributes   CategoryAttribute[]
+}
+
+// Global attribute definition - the admin-managed "schema".
+// Reused across services, e.g. "Helpline Number" is defined once.
+//
+// scope decides WHERE a value for this attribute is stored:
+//  - "service": one value per service (e.g. Website - same for every branch)
+//  - "branch":  one value per branch (e.g. a branch's own phone number)
+// A service with no branches only ever uses "service"-scoped attributes.
+model AttributeDefinition {
+  id           String   @id @default(cuid())
+  key          String   @unique // machine key, e.g. "helpline_number"
+  label        String   // display label, e.g. "Helpline Number"
+  dataType     String   // text | phone | url | number | boolean | enum
+  scope        String   @default("service") // "service" | "branch"
+  enumOptions  String?  // comma-separated options, only used when dataType = enum
+  isRequired   Boolean  @default(false)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  values           ServiceAttributeValue[]
+  categoryScopes   CategoryAttribute[] // if empty, applies to ALL categories
+}
+
+// Join table: which attributes apply to which categories.
+// No rows for an attribute = it applies globally to every category.
+model CategoryAttribute {
+  id            String   @id @default(cuid())
+  category      Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId    String
+  attribute     AttributeDefinition @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  attributeId   String
+
+  @@unique([categoryId, attributeId])
+}
+
+model Service {
+  id         String   @id @default(cuid())
+  name       String
+  logoUrl    String?
+  isActive   Boolean  @default(true)
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  attributeValues ServiceAttributeValue[] // service-scoped values only
+  branches        Branch[]
+}
+
+// A physical location of a service - e.g. Jazz's Clifton branch.
+// If a service has zero branches, it behaves exactly like before
+// (single detail page, no map).
+model Branch {
+  id          String   @id @default(cuid())
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId   String
+  name        String   // short label, e.g. "Clifton Branch"
+  city        String
+  address     String?
+  latitude    Float
+  longitude   Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attributeValues ServiceAttributeValue[] // branch-scoped values only
+}
+
+// A value belongs to EITHER a Service (service-scoped attribute)
+// OR a Branch (branch-scoped attribute) - never both, never neither.
+// Which one is used is dictated by the attribute's `scope`.
+model ServiceAttributeValue {
+  id            String              @id @default(cuid())
+  attribute     AttributeDefinition @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  attributeId   String
+
+  service       Service?            @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId     String?
+
+  branch        Branch?             @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  branchId      String?
+
+  value         String              // stored as text, validated/rendered per dataType
+
+  @@unique([branchId, attributeId])
+  @@unique([serviceId, attributeId])
+}
