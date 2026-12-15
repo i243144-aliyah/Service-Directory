@@ -8,22 +8,19 @@ export default async function HomePage({ searchParams }) {
   const searchTerm = q.trim();
   const hasSearch = searchTerm.length > 0;
 
-  const [categories, services] = await Promise.all([
-    prisma.category.findMany({ orderBy: { displayOrder: "asc" } }),
-    hasSearch ? prisma.service.findMany({
-      where: {
-        isActive: true,
-        ...(categoryId ? { categoryId } : {}),
-        name: { contains: searchTerm },
-      },
-      include: {
-        category: true,
-        attributeValues: { include: { attribute: true }, orderBy: { attribute: { displayOrder: "asc" } } },
-        branches: { where: { isActive: true }, select: { id: true, city: true } },
-      },
-      orderBy: { name: "asc" },
-    }) : Promise.resolve([]),
-  ]);
+  const services = hasSearch ? await prisma.service.findMany({
+    where: {
+      isActive: true,
+      ...(categoryId ? { categoryId } : {}),
+      name: { contains: searchTerm },
+    },
+    include: {
+      category: true,
+      attributeValues: { include: { attribute: true }, orderBy: { attribute: { displayOrder: "asc" } } },
+      branches: { where: { isActive: true }, select: { id: true, city: true } },
+    },
+    orderBy: { name: "asc" },
+  }) : [];
 
   return (
     <div>
@@ -42,13 +39,7 @@ export default async function HomePage({ searchParams }) {
           placeholder="Search by name…"
           className="border border-line bg-white px-3 py-2 text-sm flex-1 min-w-[200px]"
         />
-        <select name="category" defaultValue={categoryId} className="border border-line bg-white px-3 py-2 text-sm">
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <button type="submit" className="bg-ink text-paper px-4 py-2 text-sm">Filter</button>
+        <button type="submit" className="bg-ink text-paper px-4 py-2 text-sm">Search</button>
       </form>
 
       {!hasSearch ? (
