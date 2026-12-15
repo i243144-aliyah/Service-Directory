@@ -12,7 +12,7 @@ export default async function HomePage({ searchParams }) {
     where: {
       isActive: true,
       ...(categoryId ? { categoryId } : {}),
-      name: { contains: searchTerm },
+      name: { contains: searchTerm, mode: "insensitive" },
     },
     include: {
       category: true,
