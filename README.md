@@ -20,14 +20,15 @@ Adding a brand-new field (say, "App Download Link") is just filling in a form at
 
 ## Stack
 
-Next.js 14 (App Router, JS) · Prisma · SQLite for local dev (swap to Postgres for
-production) · Tailwind CSS · JWT-based single-admin auth (bcrypt + httpOnly cookie).
+Next.js 14 (App Router, JS) · Prisma with PostgreSQL · Tailwind CSS · JWT-based
+single-admin auth (bcrypt + httpOnly cookie).
 
 ## Getting started
 
 ```bash
 npm install
 cp .env.example .env        # already done if you're reading this from the zip
+# Set DATABASE_URL and DIRECT_URL to valid PostgreSQL connection URLs in .env
 npx prisma migrate dev --name init
 npm run seed                 # creates an admin user + example data (Jazz, Easypaisa)
 npm run dev
@@ -79,9 +80,8 @@ Islamabad) with their own phone numbers and hours; Easypaisa has none.
 
 ## Moving to production
 
-- Switch `datasource db` in `prisma/schema.prisma` from `sqlite` to `postgresql`,
-  point `DATABASE_URL` at a Postgres instance (Supabase/Neon free tiers work well),
-  then run `npx prisma migrate deploy`.
+- Point `DATABASE_URL` and `DIRECT_URL` at your PostgreSQL instance (Supabase/Neon
+  free tiers work well), then run `npx prisma migrate deploy`.
 - Set a strong, random `JWT_SECRET`.
 - Deploy to Vercel (or any Node host) — `npm run build && npm start`.
 

@@ -5,14 +5,16 @@ export const dynamic = "force-dynamic";
 export default async function HomePage({ searchParams }) {
   const categoryId = searchParams?.category || "";
   const q = searchParams?.q || "";
+  const searchTerm = q.trim();
+  const hasSearch = searchTerm.length > 0;
 
   const [categories, services] = await Promise.all([
     prisma.category.findMany({ orderBy: { displayOrder: "asc" } }),
-    prisma.service.findMany({
+    hasSearch ? prisma.service.findMany({
       where: {
         isActive: true,
         ...(categoryId ? { categoryId } : {}),
-        ...(q ? { name: { contains: q } } : {}),
+        name: { contains: searchTerm },
       },
       include: {
         category: true,
@@ -20,14 +22,14 @@ export default async function HomePage({ searchParams }) {
         branches: { where: { isActive: true }, select: { id: true, city: true } },
       },
       orderBy: { name: "asc" },
-    }),
+    }) : Promise.resolve([]),
   ]);
 
   return (
     <div>
       <div className="mb-8">
         <p className="font-mono text-xs uppercase tracking-widest text-signal mb-2">
-          Directory — {services.length} listed
+          {hasSearch ? `Directory — ${services.length} listed` : "Directory"}
         </p>
         <h1 className="text-3xl font-semibold">Find a service and its helpline</h1>
       </div>
@@ -49,8 +51,10 @@ export default async function HomePage({ searchParams }) {
         <button type="submit" className="bg-ink text-paper px-4 py-2 text-sm">Filter</button>
       </form>
 
-      {services.length === 0 ? (
-        <p className="text-sm text-ink/60">No services match yet. Try clearing the filters.</p>
+      {!hasSearch ? (
+        <p role="status" className="text-sm text-ink/60">Search for a service or app to see available information.</p>
+      ) : services.length === 0 ? (
+        <p role="status" className="text-sm text-ink/60">Sorry, we don’t have information for that service yet.</p>
       ) : (
         <div className="grid sm:grid-cols-2 gap-4">
           {services.map((s) => (

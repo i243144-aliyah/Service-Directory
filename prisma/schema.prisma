@@ -1,6 +1,5 @@
-// Datasource defaults to SQLite for zero-config local dev.
-// For production, point DATABASE_URL at Postgres (Supabase/Neon) -
-// change provider to "postgresql" below when you do.
+// Local and production databases use PostgreSQL. Set DATABASE_URL (and
+// DIRECT_URL when required by your provider) in the environment.
 generator client {
   provider = "prisma-client-js"
 }
