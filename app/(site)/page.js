@@ -14,10 +14,14 @@ export default async function HomePage({ searchParams }) {
       ...(categoryId ? { categoryId } : {}),
       name: { contains: searchTerm, mode: "insensitive" },
     },
-    include: {
-      category: true,
-      attributeValues: { include: { attribute: true }, orderBy: { attribute: { displayOrder: "asc" } } },
-      branches: { where: { isActive: true }, select: { id: true, city: true } },
+    select: {
+      id: true,
+      name: true,
+      cell: true,
+      ptcl: true,
+      whatsapp: true,
+      category: { select: { id: true, name: true } },
+      branches: { where: { isActive: true }, select: { id: true } },
     },
     orderBy: { name: "asc" },
   }) : [];
@@ -51,7 +55,7 @@ export default async function HomePage({ searchParams }) {
           {services.map((s) => (
             <a key={s.id} href={`/service/${s.id}`} className="card-index p-4 block hover:shadow-sm transition-shadow">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[11px] uppercase tracking-wide text-ink/50">{s.category.name}</p>
+                {s.category && <p className="font-mono text-[11px] uppercase tracking-wide text-ink/50">{s.category.name}</p>}
                 {s.branches.length > 0 && (
                   <span className="font-mono text-[11px] text-signal">
                     {s.branches.length} location{s.branches.length === 1 ? "" : "s"}
@@ -60,10 +64,14 @@ export default async function HomePage({ searchParams }) {
               </div>
               <h2 className="text-lg font-semibold mt-1">{s.name}</h2>
               <div className="mt-3 space-y-1">
-                {s.attributeValues.slice(0, 2).map((av) => (
-                  <p key={av.id} className="text-sm text-ink/70">
-                    <span className="text-ink/50">{av.attribute.label}: </span>
-                    {av.value}
+                {[
+                  ["Cell", s.cell],
+                  ["PTCL", s.ptcl],
+                  ["WhatsApp", s.whatsapp],
+                ].filter(([, value]) => value != null && value.trim() !== "").map(([label, value]) => (
+                  <p key={label} className="text-sm text-ink/70">
+                    <span className="text-ink/50">{label}: </span>
+                    {value}
                   </p>
                 ))}
               </div>

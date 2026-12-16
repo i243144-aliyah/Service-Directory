@@ -25,7 +25,6 @@ export default function AdminLayout({ children }) {
             {admin && (
               <>
                 <a href="/admin/categories" className="hover:text-paper">categories</a>
-                <a href="/admin/attributes" className="hover:text-paper">attributes</a>
                 <a href="/admin/services" className="hover:text-paper">services</a>
               </>
             )}

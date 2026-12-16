@@ -1,106 +1,147 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-const emptyForm = { id: null, name: "", categoryId: "", logoUrl: "", isActive: true, values: {} };
+const emptyForm = {
+  id: null,
+  name: "",
+  cell: "",
+  ptcl: "",
+  whatsapp: "",
+  categoryId: "",
+  logoUrl: "",
+  isActive: true,
+};
 
 export default function ServicesAdminPage() {
   const [services, setServices] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [attributes, setAttributes] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [contactHint, setContactHint] = useState("");
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   async function load() {
-    const [sRes, cRes, aRes] = await Promise.all([
-      fetch("/api/services?includeInactive=true"),
-      fetch("/api/categories"),
-      fetch("/api/attributes"),
-    ]);
-    setServices(await sRes.json());
-    setCategories(await cRes.json());
-    setAttributes(await aRes.json());
+    setLoading(true);
+    setListError("");
+    try {
+      const [servicesResponse, categoriesResponse] = await Promise.all([
+        fetch("/api/services?includeInactive=true", { cache: "no-store" }),
+        fetch("/api/categories", { cache: "no-store" }),
+      ]);
+      if (!servicesResponse.ok || !categoriesResponse.ok) {
+        throw new Error("Failed to load services and categories.");
+      }
+      const [serviceRows, categoryRows] = await Promise.all([
+        servicesResponse.json(),
+        categoriesResponse.json(),
+      ]);
+      setServices(serviceRows);
+      setCategories(categoryRows);
+    } catch (loadError) {
+      setListError(loadError.message || "Failed to load services.");
+    } finally {
+      setLoading(false);
+    }
   }
-  useEffect(() => { load(); }, []);
 
-  // Attributes that apply to the currently selected category:
-  // global ones (no categoryScopes) plus ones explicitly scoped to it.
-  const applicableAttributes = useMemo(() => {
-    if (!form.categoryId) return [];
-    return attributes
-      .filter((a) => a.scope === "service") // branch-scoped ones are managed on the Branches page
-      .filter((a) => a.categoryScopes.length === 0 || a.categoryScopes.some((cs) => cs.categoryId === form.categoryId))
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [attributes, form.categoryId]);
+  useEffect(() => { load(); }, []);
 
   function startCreate() {
     setForm(emptyForm);
+    setFieldErrors({});
+    setContactHint("");
     setError("");
   }
 
   function startEdit(service) {
-    const values = {};
-    service.attributeValues.forEach((av) => { values[av.attributeId] = av.value; });
     setForm({
-      id: service.id, name: service.name, categoryId: service.categoryId,
-      logoUrl: service.logoUrl || "", isActive: service.isActive, values,
+      id: service.id,
+      name: service.name,
+      cell: service.cell || "",
+      ptcl: service.ptcl || "",
+      whatsapp: service.whatsapp || "",
+      categoryId: service.categoryId || "",
+      logoUrl: service.logoUrl || "",
+      isActive: service.isActive,
     });
+    setFieldErrors({});
+    setContactHint("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  function updateField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setContactHint("");
     setError("");
-    const attributeValues = Object.entries(form.values).map(([attributeId, value]) => ({ attributeId, value }));
-    const payload = { name: form.name, categoryId: form.categoryId, logoUrl: form.logoUrl, isActive: form.isActive, attributeValues };
+  }
 
-    const res = await fetch(form.id ? `/api/services/${form.id}` : "/api/services", {
-      method: form.id ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Failed to save service.");
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setFieldErrors({});
+    setContactHint("");
+
+    const hasContact = [form.cell, form.ptcl, form.whatsapp].some((value) => value.trim());
+    if (!hasContact && !form.id) {
+      setContactHint("Enter at least one contact number: Cell, PTCL, or WhatsApp.");
       return;
     }
-    startCreate();
-    load();
+
+    setSubmitting(true);
+    const payload = {
+      name: form.name,
+      cell: form.cell,
+      ptcl: form.ptcl,
+      whatsapp: form.whatsapp,
+      categoryId: form.categoryId || null,
+      logoUrl: form.logoUrl,
+      isActive: form.isActive,
+    };
+
+    try {
+      const response = await fetch(form.id ? `/api/services/${form.id}` : "/api/services", {
+        method: form.id ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setContactHint("");
+        setFieldErrors(data.errors || {});
+        setError(data.error || (data.errors ? "Please correct the highlighted fields." : "Failed to save service."));
+        return;
+      }
+      startCreate();
+      await load();
+    } catch {
+      setError("Failed to save service. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this service permanently?")) return;
-    await fetch(`/api/services/${id}`, { method: "DELETE" });
-    load();
+    setError("");
+    try {
+      const response = await fetch(`/api/services/${id}`, { method: "DELETE" });
+      if (!response.ok) {
+        setError("Failed to delete service.");
+        return;
+      }
+      await load();
+    } catch {
+      setError("Failed to delete service.");
+    }
   }
 
-  function renderInput(attr) {
-    const value = form.values[attr.id] ?? "";
-    const set = (v) => setForm((f) => ({ ...f, values: { ...f.values, [attr.id]: v } }));
-
-    if (attr.dataType === "boolean") {
-      return (
-        <select value={value} onChange={(e) => set(e.target.value)} className="w-full border border-line bg-white px-3 py-2 text-sm">
-          <option value="">—</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
-        </select>
-      );
-    }
-    if (attr.dataType === "enum") {
-      const options = (attr.enumOptions || "").split(",").map((s) => s.trim()).filter(Boolean);
-      return (
-        <select value={value} onChange={(e) => set(e.target.value)} className="w-full border border-line bg-white px-3 py-2 text-sm">
-          <option value="">—</option>
-          {options.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
-      );
-    }
-    const inputType = attr.dataType === "number" ? "number" : attr.dataType === "url" ? "url" : "text";
-    return (
-      <input type={inputType} value={value} onChange={(e) => set(e.target.value)}
-        className="w-full border border-line bg-white px-3 py-2 text-sm" />
-    );
+  function fieldError(field) {
+    return fieldErrors[field] && <p className="text-xs text-red-600 mt-1">{fieldErrors[field]}</p>;
   }
 
   return (
@@ -110,75 +151,99 @@ export default function ServicesAdminPage() {
 
       <form onSubmit={handleSubmit} className="card-index p-5 mb-8 space-y-4">
         <p className="text-sm font-medium">{form.id ? "Edit service" : "Add a new service"}</p>
+
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-mono uppercase text-ink/50 mb-1">Name</label>
-            <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              required placeholder="e.g. Jazz" className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-name">Name *</label>
+            <input id="service-name" value={form.name} onChange={(event) => updateField("name", event.target.value)}
+              required maxLength={120} placeholder="e.g. Jazz" className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            {fieldError("name")}
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-ink/50 mb-1">Category</label>
-            <select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))} required
-              className="w-full border border-line bg-white px-3 py-2 text-sm">
-              <option value="">Select…</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-mono uppercase text-ink/50 mb-1">Logo URL (optional)</label>
-            <input value={form.logoUrl} onChange={(e) => setForm((f) => ({ ...f, logoUrl: e.target.value }))}
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-cell">Cell (helpline cell phone number)</label>
+            <input id="service-cell" type="tel" value={form.cell} onChange={(event) => updateField("cell", event.target.value)}
               className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            {fieldError("cell")}
+          </div>
+          <div>
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-ptcl">PTCL</label>
+            <input id="service-ptcl" type="tel" value={form.ptcl} onChange={(event) => updateField("ptcl", event.target.value)}
+              className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            {fieldError("ptcl")}
+          </div>
+          <div>
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-whatsapp">WhatsApp</label>
+            <input id="service-whatsapp" type="tel" value={form.whatsapp} onChange={(event) => updateField("whatsapp", event.target.value)}
+              className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            {fieldError("whatsapp")}
+          </div>
+          {contactHint && (
+            <p className="sm:col-span-2 text-sm text-red-600" role="alert">
+              {contactHint}
+            </p>
+          )}
+          <div>
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-category">Category</label>
+            <select id="service-category" value={form.categoryId} onChange={(event) => updateField("categoryId", event.target.value)}
+              className="w-full border border-line bg-white px-3 py-2 text-sm">
+              <option value="">No category</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            {fieldError("categoryId")}
+          </div>
+          <div>
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-logo-url">Logo URL</label>
+            <input id="service-logo-url" type="url" value={form.logoUrl} onChange={(event) => updateField("logoUrl", event.target.value)}
+              className="w-full border border-line bg-white px-3 py-2 text-sm" />
+            {fieldError("logoUrl")}
           </div>
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))} />
-              Visible to public
+              <input type="checkbox" checked={form.isActive} onChange={(event) => updateField("isActive", event.target.checked)} />
+              Active
             </label>
+            {fieldError("isActive")}
           </div>
         </div>
 
-        {form.categoryId && (
-          <div className="pt-2 border-t border-line space-y-3">
-            <p className="text-xs font-mono uppercase text-ink/50">Attributes for this category</p>
-            {applicableAttributes.length === 0 && (
-              <p className="text-sm text-ink/40">No attributes defined yet — add some under Attributes.</p>
-            )}
-            {applicableAttributes.map((attr) => (
-              <div key={attr.id}>
-                <label className="block text-xs text-ink/60 mb-1">
-                  {attr.label}{attr.isRequired && <span className="text-red-500"> *</span>}
-                </label>
-                {renderInput(attr)}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <div className="flex gap-3">
-          <button type="submit" className="bg-ink text-paper px-4 py-2 text-sm">{form.id ? "Save changes" : "Add service"}</button>
+          <button type="submit" disabled={submitting} className="bg-ink text-paper px-4 py-2 text-sm disabled:opacity-50">
+            {submitting ? "Saving…" : form.id ? "Save changes" : "Add service"}
+          </button>
           {form.id && <button type="button" onClick={startCreate} className="text-sm text-ink/60">Cancel edit</button>}
         </div>
       </form>
 
-      <div className="card-index divide-y divide-line">
-        {services.map((s) => (
-          <div key={s.id} className="p-4 flex items-center justify-between gap-4">
-            <div>
-              <p className="font-medium">
-                {s.name}
-                {!s.isActive && <span className="ml-2 text-xs font-mono text-amber">hidden</span>}
-              </p>
-              <p className="text-xs text-ink/50">{s.category?.name}</p>
+      {listError && <p className="text-sm text-red-600 mb-4" role="alert">{listError}</p>}
+      <div className="card-index">
+        <div className="hidden sm:grid sm:grid-cols-[minmax(10rem,2fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_auto] gap-4 p-4 border-b border-line text-xs font-mono uppercase text-ink/50">
+          <p>Service</p><p>Cell</p><p>PTCL</p><p>WhatsApp</p><p>Actions</p>
+        </div>
+        <div className="divide-y divide-line">
+          {loading ? (
+            <p className="p-4 text-sm text-ink/50">Loading services…</p>
+          ) : services.map((service) => (
+            <div key={service.id} className="p-4 grid gap-3 sm:grid-cols-[minmax(10rem,2fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_auto] sm:items-center sm:gap-4">
+              <div>
+                <p className="font-medium">
+                  {service.name}
+                  {!service.isActive && <span className="ml-2 text-xs font-mono text-amber">hidden</span>}
+                </p>
+                <p className="text-xs text-ink/50">{service.category?.name || "No category"}</p>
+              </div>
+              <p className="hidden sm:block text-sm text-ink/70">{service.cell || "—"}</p>
+              <p className="hidden sm:block text-sm text-ink/70">{service.ptcl || "—"}</p>
+              <p className="hidden sm:block text-sm text-ink/70">{service.whatsapp || "—"}</p>
+              <div className="flex gap-3 text-sm">
+                <a href={`/admin/services/${service.id}/branches`} className="text-signal">Branches</a>
+                <button onClick={() => startEdit(service)} className="text-ink/70">Edit</button>
+                <button onClick={() => handleDelete(service.id)} className="text-red-600">Delete</button>
+              </div>
             </div>
-            <div className="flex gap-3 text-sm">
-              <a href={`/admin/services/${s.id}/branches`} className="text-signal">Branches</a>
-              <button onClick={() => startEdit(s)} className="text-ink/70">Edit</button>
-              <button onClick={() => handleDelete(s.id)} className="text-red-600">Delete</button>
-            </div>
-          </div>
-        ))}
-        {services.length === 0 && <p className="p-4 text-sm text-ink/50">No services yet.</p>}
+          ))}
+          {!loading && services.length === 0 && <p className="p-4 text-sm text-ink/50">No services yet.</p>}
+        </div>
       </div>
     </div>
   );

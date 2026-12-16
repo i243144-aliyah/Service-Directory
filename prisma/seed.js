@@ -26,123 +26,54 @@ async function main() {
     create: { name: "Mobile Wallets", displayOrder: 2 },
   });
 
-  // Service-scoped: one value per service, shown regardless of branches.
-  const helpline = await prisma.attributeDefinition.upsert({
-    where: { key: "helpline_number" },
-    update: {},
-    create: {
-      key: "helpline_number",
-      label: "Helpline Number",
-      dataType: "phone",
-      scope: "service",
-      isRequired: true,
-      displayOrder: 1,
-    },
-  });
-  const website = await prisma.attributeDefinition.upsert({
-    where: { key: "website" },
-    update: {},
-    create: {
-      key: "website",
-      label: "Website",
-      dataType: "url",
-      scope: "service",
-      isRequired: false,
-      displayOrder: 2,
-    },
-  });
-
-  // Branch-scoped: a different value per physical location.
-  const branchPhone = await prisma.attributeDefinition.upsert({
-    where: { key: "branch_phone" },
-    update: {},
-    create: {
-      key: "branch_phone",
-      label: "Branch Phone",
-      dataType: "phone",
-      scope: "branch",
-      isRequired: false,
-      displayOrder: 1,
-    },
-  });
-  const branchHours = await prisma.attributeDefinition.upsert({
-    where: { key: "branch_hours" },
-    update: {},
-    create: {
-      key: "branch_hours",
-      label: "Working Hours",
-      dataType: "text",
-      scope: "branch",
-      isRequired: false,
-      displayOrder: 2,
-    },
-  });
-
   const jazz = await prisma.service.upsert({
     where: { id: "seed-jazz" },
-    update: {},
-    create: { id: "seed-jazz", name: "Jazz", categoryId: telecom.id, isActive: true },
+    update: { cell: "000-000-0001", ptcl: "000-000-0101", whatsapp: "000-000-0001" },
+    create: {
+      id: "seed-jazz", name: "Jazz", categoryId: telecom.id, isActive: true,
+      cell: "000-000-0001", ptcl: "000-000-0101", whatsapp: "000-000-0001",
+    },
   });
   const easypaisa = await prisma.service.upsert({
     where: { id: "seed-easypaisa" },
-    update: {},
-    create: { id: "seed-easypaisa", name: "Easypaisa", categoryId: wallets.id, isActive: true },
+    update: { cell: "000-000-0002", ptcl: "000-000-0202", whatsapp: "000-000-0002" },
+    create: {
+      id: "seed-easypaisa", name: "Easypaisa", categoryId: wallets.id, isActive: true,
+      cell: "000-000-0002", ptcl: "000-000-0202", whatsapp: "000-000-0002",
+    },
   });
-
-  async function setServiceValue(serviceId, attributeId, value) {
-    await prisma.serviceAttributeValue.upsert({
-      where: { serviceId_attributeId: { serviceId, attributeId } },
-      update: { value },
-      create: { serviceId, attributeId, value },
-    });
-  }
-  async function setBranchValue(branchId, attributeId, value) {
-    await prisma.serviceAttributeValue.upsert({
-      where: { branchId_attributeId: { branchId, attributeId } },
-      update: { value },
-      create: { branchId, attributeId, value },
-    });
-  }
-
-  await setServiceValue(jazz.id, helpline.id, "111");
-  await setServiceValue(jazz.id, website.id, "https://www.jazz.com.pk");
-  await setServiceValue(easypaisa.id, helpline.id, "3737");
 
   // Jazz has branches -> public search will show a map for it.
   const karachi = await prisma.branch.upsert({
     where: { id: "seed-jazz-karachi" },
-    update: {},
+    update: { cell: "000-000-0101", ptcl: "000-000-1101", whatsapp: "000-000-0101" },
     create: {
       id: "seed-jazz-karachi", serviceId: jazz.id, name: "Clifton Branch",
       city: "Karachi", address: "Block 5, Clifton, Karachi",
       latitude: 24.8138, longitude: 67.0301, isActive: true,
+      cell: "000-000-0101", ptcl: "000-000-1101", whatsapp: "000-000-0101",
     },
   });
   const lahore = await prisma.branch.upsert({
     where: { id: "seed-jazz-lahore" },
-    update: {},
+    update: { cell: "000-000-0102", ptcl: "000-000-1102", whatsapp: "000-000-0102" },
     create: {
       id: "seed-jazz-lahore", serviceId: jazz.id, name: "Gulberg Branch",
       city: "Lahore", address: "Main Boulevard, Gulberg, Lahore",
       latitude: 31.5204, longitude: 74.3587, isActive: true,
+      cell: "000-000-0102", ptcl: "000-000-1102", whatsapp: "000-000-0102",
     },
   });
   const islamabad = await prisma.branch.upsert({
     where: { id: "seed-jazz-islamabad" },
-    update: {},
+    update: { cell: "000-000-0103", ptcl: "000-000-1103", whatsapp: "000-000-0103" },
     create: {
       id: "seed-jazz-islamabad", serviceId: jazz.id, name: "Blue Area Branch",
       city: "Islamabad", address: "Jinnah Avenue, Blue Area, Islamabad",
       latitude: 33.7176, longitude: 73.0644, isActive: true,
+      cell: "000-000-0103", ptcl: "000-000-1103", whatsapp: "000-000-0103",
     },
   });
-
-  await setBranchValue(karachi.id, branchPhone.id, "021-111-111-222");
-  await setBranchValue(karachi.id, branchHours.id, "Mon-Sat 9am-6pm");
-  await setBranchValue(lahore.id, branchPhone.id, "042-111-111-333");
-  await setBranchValue(lahore.id, branchHours.id, "Mon-Sat 9am-6pm");
-  await setBranchValue(islamabad.id, branchPhone.id, "051-111-111-444");
-  await setBranchValue(islamabad.id, branchHours.id, "Mon-Fri 9am-5pm");
 
   console.log("Seed data created (Jazz has 3 branches, Easypaisa has none).");
 }

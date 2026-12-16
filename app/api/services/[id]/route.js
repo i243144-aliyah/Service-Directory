@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, validateAttributeValue } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
+import { validateServiceInput } from "@/lib/contactValidation";
 
 export async function GET(request, { params }) {
+  const admin = requireAdmin(request);
   const service = await prisma.service.findUnique({
     where: { id: params.id },
     include: {
-      category: true,
-      attributeValues: { include: { attribute: true }, orderBy: { attribute: { displayOrder: "asc" } } },
+      category: { select: { id: true, name: true } },
       branches: { where: { isActive: true }, orderBy: { name: "asc" } },
     },
   });
-  if (!service) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!service || (!service.isActive && !admin)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   return NextResponse.json(service);
 }
 
@@ -20,56 +23,24 @@ export async function PATCH(request, { params }) {
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
-  const { name, categoryId, logoUrl, isActive, attributeValues } = body;
+  const input = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const current = await prisma.service.findUnique({ where: { id: params.id } });
+  if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  let defById = {};
-  if (attributeValues) {
-    const definitions = await prisma.attributeDefinition.findMany({
-      where: { id: { in: attributeValues.map((v) => v.attributeId) } },
-    });
-    defById = Object.fromEntries(definitions.map((d) => [d.id, d]));
-    for (const av of attributeValues) {
-      const def = defById[av.attributeId];
-      if (!def || def.scope !== "service") continue; // ignore branch-scoped/unknown here
-      if (def.isRequired && !av.value) {
-        return NextResponse.json({ error: `"${def.label}" is required.` }, { status: 400 });
-      }
-      const err = validateAttributeValue(def.dataType, av.value);
-      if (err) return NextResponse.json({ error: `"${def.label}": ${err}` }, { status: 400 });
-    }
+  const { errors, data } = await validateServiceInput({ ...current, ...input });
+  if (Object.keys(errors).length) return NextResponse.json({ errors }, { status: 400 });
+
+  const update = {};
+  for (const field of ["name", "cell", "ptcl", "whatsapp", "categoryId", "logoUrl", "isActive"]) {
+    if (Object.prototype.hasOwnProperty.call(input, field)) update[field] = data[field];
   }
 
-  const data = {};
-  if (name !== undefined) data.name = name.trim();
-  if (categoryId !== undefined) data.categoryId = categoryId;
-  if (logoUrl !== undefined) data.logoUrl = logoUrl;
-  if (isActive !== undefined) data.isActive = !!isActive;
-
-  await prisma.service.update({ where: { id: params.id }, data });
-
-  if (attributeValues) {
-    for (const av of attributeValues) {
-      if (defById[av.attributeId]?.scope !== "service") continue; // only touch service-scoped values here
-      if (av.value === "" || av.value === undefined || av.value === null) {
-        await prisma.serviceAttributeValue.deleteMany({
-          where: { serviceId: params.id, attributeId: av.attributeId },
-        });
-      } else {
-        await prisma.serviceAttributeValue.upsert({
-          where: { serviceId_attributeId: { serviceId: params.id, attributeId: av.attributeId } },
-          update: { value: String(av.value) },
-          create: { serviceId: params.id, attributeId: av.attributeId, value: String(av.value) },
-        });
-      }
-    }
-  }
-
-  const updated = await prisma.service.findUnique({
+  const updated = await prisma.service.update({
     where: { id: params.id },
+    data: update,
     include: {
-      category: true,
-      attributeValues: { include: { attribute: true } },
-      branches: { where: { isActive: true } },
+      category: { select: { id: true, name: true } },
+      branches: { where: { isActive: true }, orderBy: { name: "asc" } },
     },
   });
   return NextResponse.json(updated);

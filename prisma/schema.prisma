@@ -63,15 +63,20 @@ model CategoryAttribute {
 model Service {
   id         String   @id @default(cuid())
   name       String
+  cell       String?
+  ptcl       String?
+  whatsapp   String?
   logoUrl    String?
   isActive   Boolean  @default(true)
-  category   Category @relation(fields: [categoryId], references: [id])
-  categoryId String
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   attributeValues ServiceAttributeValue[] // service-scoped values only
   branches        Branch[]
+
+  @@index([name])
 }
 
 // A physical location of a service - e.g. Jazz's Clifton branch.
@@ -84,6 +89,9 @@ model Branch {
   name        String   // short label, e.g. "Clifton Branch"
   city        String
   address     String?
+  cell        String?
+  ptcl        String?
+  whatsapp    String?
   latitude    Float
   longitude   Float
   isActive    Boolean  @default(true)

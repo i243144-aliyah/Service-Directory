@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 // Public: list categories (used by both public site and admin)
 export async function GET() {
   const categories = await prisma.category.findMany({
