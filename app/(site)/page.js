@@ -17,9 +17,11 @@ export default async function HomePage({ searchParams }) {
     select: {
       id: true,
       name: true,
+      isActive: true,
       cell: true,
       ptcl: true,
       whatsapp: true,
+      websiteUrl: true,
       category: { select: { id: true, name: true } },
       branches: { where: { isActive: true }, select: { id: true } },
     },
@@ -35,7 +37,7 @@ export default async function HomePage({ searchParams }) {
         <h1 className="text-3xl font-semibold">Find a service and its helpline</h1>
       </div>
 
-      <form className="flex flex-wrap gap-3 mb-8" method="get">
+      <form className="flex flex-wrap gap-3 mb-8 w-full sm:w-3/4" method="get">
         <input
           type="text"
           name="q"
@@ -53,16 +55,23 @@ export default async function HomePage({ searchParams }) {
       ) : (
         <div className="grid sm:grid-cols-2 gap-4">
           {services.map((s) => (
-            <a key={s.id} href={`/service/${s.id}`} className="card-index p-4 block hover:shadow-sm transition-shadow">
-              <div className="flex items-center justify-between gap-2">
-                {s.category && <p className="font-mono text-[11px] uppercase tracking-wide text-ink/50">{s.category.name}</p>}
+            <article key={s.id} className="card-index p-4 hover:shadow-sm transition-shadow">
+              <div className="flex items-start justify-between gap-3">
+                <a href={`/service/${s.id}`} className="min-w-0 flex-1">
+                  <h2 className="text-lg font-semibold">{s.name}</h2>
+                </a>
+                {s.category && <p className="shrink-0 text-right font-mono text-[11px] uppercase tracking-wide text-ink/50">{s.category.name}</p>}
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-1">
                 {s.branches.length > 0 && (
                   <span className="font-mono text-[11px] text-signal">
                     {s.branches.length} location{s.branches.length === 1 ? "" : "s"}
                   </span>
                 )}
+                {s.websiteUrl && s.isActive && (
+                  <a href={s.websiteUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-mono text-signal underline">Visit site</a>
+                )}
               </div>
-              <h2 className="text-lg font-semibold mt-1">{s.name}</h2>
               <div className="mt-3 space-y-1">
                 {[
                   ["Cell", s.cell],
@@ -75,7 +84,10 @@ export default async function HomePage({ searchParams }) {
                   </p>
                 ))}
               </div>
-            </a>
+              <a href={`/service/${s.id}`} className="mt-3 inline-block text-xs font-mono text-ink/60 underline" aria-label={`View ${s.name} details`}>
+                View service
+              </a>
+            </article>
           ))}
         </div>
       )}

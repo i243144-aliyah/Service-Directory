@@ -31,7 +31,7 @@ export async function PATCH(request, { params }) {
   if (Object.keys(errors).length) return NextResponse.json({ errors }, { status: 400 });
 
   const update = {};
-  for (const field of ["name", "cell", "ptcl", "whatsapp", "categoryId", "logoUrl", "isActive"]) {
+  for (const field of ["name", "cell", "ptcl", "whatsapp", "categoryId", "websiteUrl", "isActive"]) {
     if (Object.prototype.hasOwnProperty.call(input, field)) update[field] = data[field];
   }
 

@@ -41,7 +41,7 @@ export async function POST(request) {
       ptcl: data.ptcl,
       whatsapp: data.whatsapp,
       categoryId: data.categoryId,
-      logoUrl: data.logoUrl,
+      websiteUrl: data.websiteUrl,
       isActive: data.isActive,
     },
     include: {

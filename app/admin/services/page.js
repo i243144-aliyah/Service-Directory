@@ -8,7 +8,7 @@ const emptyForm = {
   ptcl: "",
   whatsapp: "",
   categoryId: "",
-  logoUrl: "",
+  websiteUrl: "",
   isActive: true,
 };
 
@@ -64,7 +64,7 @@ export default function ServicesAdminPage() {
       ptcl: service.ptcl || "",
       whatsapp: service.whatsapp || "",
       categoryId: service.categoryId || "",
-      logoUrl: service.logoUrl || "",
+      websiteUrl: service.websiteUrl || "",
       isActive: service.isActive,
     });
     setFieldErrors({});
@@ -99,7 +99,7 @@ export default function ServicesAdminPage() {
       ptcl: form.ptcl,
       whatsapp: form.whatsapp,
       categoryId: form.categoryId || null,
-      logoUrl: form.logoUrl,
+      websiteUrl: form.websiteUrl,
       isActive: form.isActive,
     };
 
@@ -192,10 +192,10 @@ export default function ServicesAdminPage() {
             {fieldError("categoryId")}
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-logo-url">Logo URL</label>
-            <input id="service-logo-url" type="url" value={form.logoUrl} onChange={(event) => updateField("logoUrl", event.target.value)}
+            <label className="block text-xs font-mono uppercase text-ink/50 mb-1" htmlFor="service-website-url">Website URL</label>
+            <input id="service-website-url" type="url" value={form.websiteUrl} onChange={(event) => updateField("websiteUrl", event.target.value)}
               className="w-full border border-line bg-white px-3 py-2 text-sm" />
-            {fieldError("logoUrl")}
+            {fieldError("websiteUrl")}
           </div>
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">

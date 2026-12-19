@@ -66,7 +66,7 @@ model Service {
   cell       String?
   ptcl       String?
   whatsapp   String?
-  logoUrl    String?
+  websiteUrl String?
   isActive   Boolean  @default(true)
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   categoryId String?
