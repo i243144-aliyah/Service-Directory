@@ -1,0 +1,12 @@
+CREATE TYPE "TokenType" AS ENUM ('EMAIL_VERIFY', 'PASSWORD_RESET');
+UPDATE "User" SET "email" = lower("email");
+ALTER TABLE "User" ADD COLUMN "googleId" TEXT;
+ALTER TABLE "User" ADD COLUMN "name" TEXT;
+ALTER TABLE "User" RENAME COLUMN "emailVerified" TO "emailVerifiedAt";
+ALTER TABLE "AccountToken" RENAME COLUMN "purpose" TO "type";
+ALTER TABLE "AccountToken" RENAME COLUMN "consumedAt" TO "usedAt";
+UPDATE "AccountToken" SET "type" = CASE "type" WHEN 'invite' THEN 'EMAIL_VERIFY' WHEN 'reset' THEN 'PASSWORD_RESET' ELSE "type" END;
+ALTER TABLE "AccountToken" ALTER COLUMN "type" TYPE "TokenType" USING "type"::"TokenType";
+CREATE UNIQUE INDEX "User_googleId_key" ON "User"("googleId");
+DROP INDEX "AccountToken_userId_purpose_idx";
+CREATE INDEX "AccountToken_userId_type_idx" ON "AccountToken"("userId", "type");

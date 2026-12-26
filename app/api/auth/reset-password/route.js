@@ -1,0 +1,6 @@
+﻿import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/prisma";
+import { hashAccountToken } from "@/lib/userAccounts";
+import { hasSameOrigin } from "@/lib/sameOrigin";
+export async function POST(request) { if(!hasSameOrigin(request))return NextResponse.json({error:"Forbidden"},{status:403}); const {token,password}=await request.json(); if(typeof password!=="string"||password.length<8||password.length>72)return NextResponse.json({error:"Password must be between 8 and 72 characters."},{status:400}); const record=await prisma.accountToken.findUnique({where:{tokenHash:hashAccountToken(String(token||""))}}); if(!record||record.type!=="PASSWORD_RESET"||record.usedAt||record.expiresAt<=new Date())return NextResponse.json({error:"Reset link is invalid or expired."},{status:400}); const used=await prisma.accountToken.updateMany({where:{id:record.id,type:"PASSWORD_RESET",usedAt:null,expiresAt:{gt:new Date()}},data:{usedAt:new Date()}}); if(!used.count)return NextResponse.json({error:"Reset link is invalid or expired."},{status:400}); await prisma.user.update({where:{id:record.userId},data:{passwordHash:await bcrypt.hash(password,12),emailVerifiedAt:new Date()}}); return NextResponse.json({ok:true}); }

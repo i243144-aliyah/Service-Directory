@@ -19,6 +19,7 @@ async function hasValidAdminToken(token) {
     if (
       header.alg !== "HS256" ||
       !payload.sub ||
+      (payload.role !== undefined && payload.role !== "admin") ||
       !Number.isFinite(payload.exp) ||
       payload.exp <= now ||
       (payload.nbf !== undefined && (!Number.isFinite(payload.nbf) || payload.nbf > now))

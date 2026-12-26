@@ -26,6 +26,7 @@ export default function AdminLayout({ children }) {
               <>
                 <a href="/admin/categories" className="hover:text-paper">categories</a>
                 <a href="/admin/services" className="hover:text-paper">services</a>
+                <a href="/admin/users" className="hover:text-paper">users</a>
               </>
             )}
             <a href="/" className="hover:text-paper">public site →</a>

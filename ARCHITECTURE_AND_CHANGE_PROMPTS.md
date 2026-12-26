@@ -1,51 +1,42 @@
-﻿# Service Directory: Architecture
+# Service Directory: Architecture
 
-## Runtime and request flow
+## Runtime and roles
 
-This JavaScript application uses Next.js 14 App Router, Prisma 5, PostgreSQL, and Tailwind CSS. Public page components fetch directory data server-side. Admin screens submit changes to same-origin API routes. Branch maps use Leaflet and OpenStreetMap tiles.
+This JavaScript project uses Next.js 14 App Router, Prisma 5, PostgreSQL, Tailwind, and Leaflet/OpenStreetMap for branch maps. Public pages query active directory data on the server. Admin and user sessions are separate signed JWT cookies.
 
-The public route group serves `/` and service/branch detail pages. `/admin/login` is the direct sign-in entry; other admin pages require an authenticated session. API mutation handlers enforce admin authorization on the server.
+- **Visitor**: public search and active service/branch details; read-only.
+- **User**: own private My Directory contacts only. Every contact query filters by the authenticated user ID. Disabled users are rejected promptly.
+- **Admin**: existing `admin_session` authentication and write access to categories, services, branches, and account metadata. Admin APIs expose only a count of contacts, never contact contents.
 
 ## Data model
 
-- **Admin**: email and password hash for administrator sign-in.
-- **Category**: named, ordered service grouping.
-- **Service**: required name; nullable Cell, PTCL, WhatsApp, category, and logo URL; active status; timestamps. A service has branches.
-- **Branch**: service, name, city, optional address, latitude/longitude, nullable Cell/PTCL/WhatsApp contacts, active status, timestamps.
+`Admin` and the directory models remain independent from user accounts. A `User` has a normalized unique email, optional password hash, optional Google subject, optional name, verification time, active flag, and timestamps. `UserContact` belongs to one user with cascade on permanent user deletion and contains `type` (`CELL` or `PTCL`), normalized `number`, optional description, and creation time. `AccountToken` stores only a SHA-256 hash, a `TokenType`, expiration, and use time.
 
-Service and branch contacts are fixed fields. A category cannot be deleted through the API while services reference it. Deleting a service removes its branches according to the existing database relation behavior.
+`Service` has a required name, optional Cell/PTCL/WhatsApp, optional website URL/category, active status, and branches. `Branch` stores its city, location, and optional contacts. Category deletion conflicts while services reference it.
 
-## Pages
+## Routes
 
-### Public
+### Public directory
 
-- `/` — GET search form. Empty search shows instructions and no results; a submitted name search returns matching active services.
-- `/service/[id]` — active service contact details and, when present, active branch map/list.
-- `/service/[id]/branch/[branchId]` — active branch contacts and parent service contacts. Invalid, inactive, or mismatched records use not-found behavior.
+- `/` — GET name search; active results only.
+- `/service/[id]` — active service details and branch map/list when present.
+- `/service/[id]/branch/[branchId]` — active branch and parent service contacts.
+
+### User account
+
+- `/signup`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/my-directory`.
+- `/api/auth/signup`, `/login`, `/logout`, `/me`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`.
+- `/api/auth/google/start` and `/callback` use OAuth Authorization Code with PKCE, signed state, and a short-lived HttpOnly cookie.
+- `/api/my-directory/contacts` supports owner-scoped list/create; `/[id]` supports owner-scoped delete.
 
 ### Admin
 
-- `/admin/login` — admin sign-in.
-- `/admin` — dashboard and setup links.
-- `/admin/categories` — category management.
-- `/admin/services` — service contact entry and management.
-- `/admin/services/[id]/branches` — branch contact and map-pin management.
+- `/admin/login`, `/admin`, `/admin/categories`, `/admin/services`, `/admin/services/[id]/branches`, `/admin/users`.
+- `/api/admin/users` selects account metadata and contact counts only. All account mutations require `requireAdmin`.
+- Existing category/service/branch mutation endpoints retain `requireAdmin` checks.
 
-Admin setup order: **Categories → Services → optional Branches**.
+## Verification and email configuration
 
-## API map and authorization
+`EMAIL_VERIFICATION_ENABLED` is enabled only when its value is exactly `true`. When enabled, Resend sends verification and password reset emails. Configure a verified sending domain and set `RESEND_API_KEY`, `EMAIL_FROM`, and trusted `APP_URL` as server-only environment variables. Google sign-in uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and callback URI `{APP_URL}/api/auth/google/callback`. `USER_JWT_SECRET` can separate user JWT signing from the existing admin `JWT_SECRET`; role claims prevent token interchange.
 
-GET endpoints used by the public directory remain available to anonymous visitors and return only active service/branch records where applicable. Category listing is public for forms and labels.
-
-- `/api/admin/login` and `/api/admin/logout` handle the existing session flow.
-- `/api/categories` supports public listing and admin-only create/update/delete. Category deletion conflicts while services use the category.
-- `/api/services` supports public search/list and admin-only create/update/delete. Admin list requests may include inactive services.
-- `/api/branches` supports public active branch reads and admin-only create/update/delete. Admin list requests may include inactive branches.
-
-Every POST, PATCH, and DELETE handler checks the signed admin session with `requireAdmin(request)` and returns 401 when unauthenticated. Public pages do not expose write forms.
-
-## Configuration and operations
-
-Prisma uses PostgreSQL configured through `DATABASE_URL` and `DIRECT_URL`. Authentication uses `JWT_SECRET`; seed configuration uses `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Set these values through the environment and consult `.env.example` for variable names. Never commit credentials or environment values.
-
-Useful scripts: `npm run dev`, `npm run build`, `npm start`, `npm run seed`, and Prisma migration commands.
+Never commit secrets. Back up PostgreSQL regularly because user contacts are persistent private data.

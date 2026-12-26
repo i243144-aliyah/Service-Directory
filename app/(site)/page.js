@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage({ searchParams }) {
+  const user = await getCurrentUser();
   const categoryId = searchParams?.category || "";
   const q = searchParams?.q || "";
   const searchTerm = q.trim();
@@ -47,6 +49,7 @@ export default async function HomePage({ searchParams }) {
         />
         <button type="submit" className="bg-ink text-paper px-4 py-2 text-sm">Search</button>
       </form>
+      {!user && <p className="mb-6 text-sm text-ink/60">Log in to keep your own private directory. <a href="/login" className="underline">Log in</a></p>}
 
       {!hasSearch ? (
         <p role="status" className="text-sm text-ink/60">Search for a service or app to see available information.</p>
